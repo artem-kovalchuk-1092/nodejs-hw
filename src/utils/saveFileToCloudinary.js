@@ -20,7 +20,7 @@ export const saveFileToCloudinary = (buffer, userId) =>
           reject(error);
           return;
         }
-        resolve(result.secure_url);
+        resolve(result);
       },
     );
 
