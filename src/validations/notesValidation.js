@@ -1,4 +1,4 @@
-import { celebrate, Joi, Segments } from 'celebrate';
+import { Joi } from 'celebrate';
 import mongoose from 'mongoose';
 import { TAGS } from '../constants/tags.js';
 
@@ -14,27 +14,18 @@ const noteFields = {
   tag: Joi.string().valid(...TAGS),
 };
 
-export const getAllNotesSchema = celebrate({
-  [Segments.QUERY]: Joi.object({
-    page: Joi.number().integer().min(1).default(1),
-    perPage: Joi.number().integer().min(5).max(20).default(10),
-    tag: Joi.string().valid(...TAGS),
-    search: Joi.string().allow(''),
-  }),
+export const getAllNotesSchema = Joi.object({
+  page: Joi.number().integer().min(1).default(1),
+  perPage: Joi.number().integer().min(5).max(20).default(10),
+  tag: Joi.string().valid(...TAGS),
+  search: Joi.string().allow(''),
 });
 
-export const noteIdSchema = celebrate({
-  [Segments.PARAMS]: Joi.object({ noteId }),
+export const noteIdSchema = Joi.object({ noteId });
+
+export const createNoteSchema = Joi.object({
+  ...noteFields,
+  title: noteFields.title.required(),
 });
 
-export const createNoteSchema = celebrate({
-  [Segments.BODY]: Joi.object({
-    ...noteFields,
-    title: noteFields.title.required(),
-  }),
-});
-
-export const updateNoteSchema = celebrate({
-  [Segments.PARAMS]: Joi.object({ noteId }),
-  [Segments.BODY]: Joi.object(noteFields).min(1),
-});
+export const updateNoteSchema = Joi.object(noteFields).min(1);

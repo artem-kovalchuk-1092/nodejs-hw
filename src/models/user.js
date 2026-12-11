@@ -3,16 +3,23 @@ import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema(
   {
-    username: { type: String, required: true, trim: true },
+    username: { type: String, trim: true },
     email: { type: String, required: true, unique: true, trim: true, lowercase: true },
     password: { type: String, required: true, minlength: 8 },
   },
   { timestamps: true, versionKey: false },
 );
 
-userSchema.pre('save', async function hashPassword() {
+userSchema.pre('save', async function prepareUser() {
+  if (!this.username) {
+    this.username = this.email;
+  }
+
   if (this.isModified('password')) {
-    this.password = await bcrypt.hash(this.password, 10);
+    const isAlreadyHashed = /^\$2[aby]\$\d{2}\$/.test(this.password);
+    if (!isAlreadyHashed) {
+      this.password = await bcrypt.hash(this.password, 10);
+    }
   }
 });
 

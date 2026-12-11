@@ -10,7 +10,6 @@ import { notFoundHandler } from './middleware/notFoundHandler.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import notesRoutes from './routes/notesRoutes.js';
 import authRoutes from './routes/authRoutes.js';
-import { authenticate } from './middleware/authenticate.js';
 
 dotenv.config();
 
@@ -24,7 +23,6 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
 
 app.use(authRoutes);
-app.use('/notes', authenticate);
 app.use(notesRoutes);
 
 app.use(notFoundHandler);

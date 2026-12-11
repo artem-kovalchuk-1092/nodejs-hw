@@ -9,17 +9,20 @@ export const registerUser = async (req, res, next) => {
   try {
     const existingUser = await User.findOne({ email: req.body.email });
     if (existingUser) {
-      throw createHttpError(409, 'Email in use');
+      throw createHttpError(400, 'Email in use');
     }
 
-    const user = await User.create(req.body);
+    const user = await User.create({
+      ...req.body,
+      password: await bcrypt.hash(req.body.password, 10),
+    });
     const session = await createSession(user._id);
     setSessionCookies(res, session);
 
     res.status(201).json(user);
   } catch (error) {
     if (error.code === 11000) {
-      next(createHttpError(409, 'Email in use'));
+      next(createHttpError(400, 'Email in use'));
       return;
     }
     next(error);
@@ -35,6 +38,7 @@ export const loginUser = async (req, res, next) => {
       throw createHttpError(401, 'Invalid email or password');
     }
 
+    await Session.deleteMany({ userId: user._id });
     const session = await createSession(user._id);
     setSessionCookies(res, session);
 
@@ -44,7 +48,7 @@ export const loginUser = async (req, res, next) => {
   }
 };
 
-export const refreshSession = async (req, res, next) => {
+export const refreshUserSession = async (req, res, next) => {
   try {
     const { sessionId, refreshToken } = req.cookies ?? {};
 
@@ -59,6 +63,7 @@ export const refreshSession = async (req, res, next) => {
 
     if (session.refreshTokenValidUntil <= new Date()) {
       await session.deleteOne();
+      clearSessionCookies(res);
       throw createHttpError(401, 'Refresh token expired');
     }
 
@@ -80,7 +85,10 @@ export const logoutUser = async (req, res, next) => {
       await Session.findByIdAndDelete(sessionId);
     }
 
-    clearSessionCookies(res);
+    const cookieOptions = { httpOnly: true, secure: true, sameSite: 'none' };
+    res.clearCookie('sessionId', cookieOptions);
+    res.clearCookie('accessToken', cookieOptions);
+    res.clearCookie('refreshToken', cookieOptions);
     res.status(204).end();
   } catch (error) {
     next(error);
