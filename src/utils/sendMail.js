@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import Handlebars from 'handlebars';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,7 @@ export const sendEmail = async ({ to, subject, resetLink }) => {
     join(currentDir, '../templates/reset-password-email.html'),
     'utf8',
   );
-  const html = template.replaceAll('{{resetLink}}', resetLink);
+  const html = Handlebars.compile(template)({ resetLink });
 
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
