@@ -1,11 +1,17 @@
 import bcrypt from 'bcrypt';
 import createHttpError from 'http-errors';
+import Handlebars from 'handlebars';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Session } from '../models/session.js';
 import { User } from '../models/user.js';
 import { clearSessionCookies, createSession, setSessionCookies } from '../services/auth.js';
 import { sendEmail } from '../utils/sendMail.js';
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
 
 export const registerUser = async (req, res, next) => {
   try {
@@ -100,31 +106,34 @@ export const logoutUser = async (req, res, next) => {
 export const requestResetEmail = async (req, res, next) => {
   try {
     const user = await User.findOne({ email: req.body.email });
-    if (!user) {
-      throw createHttpError(404, 'User not found');
-    }
 
-    const token = jwt.sign(
-      { sub: user._id.toString(), email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: '15m' },
-    );
-    const frontendDomain = process.env.FRONTEND_DOMAIN.replace(/\/$/, '');
-    const resetLink = `${frontendDomain}/reset-password?token=${encodeURIComponent(token)}`;
-
-    try {
-      await sendEmail({
-        to: user.email,
-        subject: 'Reset your password',
+    if (user) {
+      const resetToken = jwt.sign(
+        { sub: user._id.toString(), email: user.email },
+        process.env.JWT_SECRET,
+        { expiresIn: '15m' },
+      );
+      const resetLink = `${process.env.FRONTEND_DOMAIN}/reset-password?token=${resetToken}`;
+      const template = await readFile(
+        join(currentDir, '../templates/reset-password-email.html'),
+        'utf8',
+      );
+      const html = Handlebars.compile(template)({
+        username: user.username,
         resetLink,
       });
-    } catch {
-      throw createHttpError(500, 'Failed to send email');
+
+      await sendEmail({
+        from: process.env.SMTP_FROM,
+        to: user.email,
+        subject: 'Reset your password',
+        html,
+      });
     }
 
     res.status(200).json({ message: 'Password reset email sent successfully' });
   } catch (error) {
-    next(error);
+    next(createHttpError(500, 'Failed to process password reset request', { cause: error }));
   }
 };
 
@@ -137,7 +146,7 @@ export const resetPassword = async (req, res, next) => {
       throw createHttpError(401, 'Invalid or expired token');
     }
 
-    const user = await User.findById(payload.sub);
+    const user = await User.findOne({ _id: payload.sub, email: payload.email });
     if (!user) {
       throw createHttpError(404, 'User not found');
     }
