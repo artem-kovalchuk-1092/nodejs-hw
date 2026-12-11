@@ -6,20 +6,36 @@ export const getAllNotes = async (req, res, next) => {
     const page = Number(req.query.page ?? 1);
     const perPage = Number(req.query.perPage ?? 10);
     const { tag, search } = req.query;
-    const filter = {};
+    const conditions = [];
 
-    if (tag) filter.tag = tag;
+    if (tag) conditions.push(['tag', tag]);
+
     if (search) {
       const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ title: searchRegex }, { content: searchRegex }];
+      conditions.push([
+        'search',
+        [{ title: searchRegex }, { content: searchRegex }],
+      ]);
     }
 
-    const [notes, totalNotes] = await Promise.all([
-      Note.find(filter)
-        .skip((page - 1) * perPage)
-        .limit(perPage),
-      Note.countDocuments(filter),
-    ]);
+    const applyConditions = (query) => {
+      for (const [field, value] of conditions) {
+        if (field === 'search') {
+          query.or(value);
+        } else {
+          query.where(field).equals(value);
+        }
+      }
+
+      return query;
+    };
+
+    const notesQuery = applyConditions(Note.find())
+      .skip((page - 1) * perPage)
+      .limit(perPage);
+    const countQuery = applyConditions(Note.countDocuments());
+
+    const [notes, totalNotes] = await Promise.all([notesQuery, countQuery]);
 
     res.status(200).json({
       page,

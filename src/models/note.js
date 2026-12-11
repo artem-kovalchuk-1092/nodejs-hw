@@ -26,4 +26,6 @@ const noteSchema = new mongoose.Schema(
   },
 );
 
+noteSchema.index({ tag: 1 });
+
 export const Note = mongoose.model('Note', noteSchema);
