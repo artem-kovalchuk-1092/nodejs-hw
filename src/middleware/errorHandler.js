@@ -13,6 +13,11 @@ export const errorHandler = (err, req, res, next) => {
     return;
   }
 
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    res.status(400).json({ message: 'File size must not exceed 2MB' });
+    return;
+  }
+
   res.status(500).json({
     message: 'Internal Server Error',
   });
