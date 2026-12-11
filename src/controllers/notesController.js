@@ -3,9 +3,31 @@ import { Note } from '../models/note.js';
 
 export const getAllNotes = async (req, res, next) => {
   try {
-    const notes = await Note.find();
+    const page = Number(req.query.page ?? 1);
+    const perPage = Number(req.query.perPage ?? 10);
+    const { tag, search } = req.query;
+    const filter = {};
 
-    res.status(200).json(notes);
+    if (tag) filter.tag = tag;
+    if (search) {
+      const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ title: searchRegex }, { content: searchRegex }];
+    }
+
+    const [notes, totalNotes] = await Promise.all([
+      Note.find(filter)
+        .skip((page - 1) * perPage)
+        .limit(perPage),
+      Note.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      page,
+      perPage,
+      totalNotes,
+      totalPages: Math.ceil(totalNotes / perPage),
+      notes,
+    });
   } catch (error) {
     next(error);
   }
